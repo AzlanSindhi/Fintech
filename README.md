@@ -23,7 +23,7 @@ Keep using your personal GitHub account and `AzlanSindhi/Fintech`. This repo is 
 
 ### 2. Yapily: next technical milestone
 
-Use the Yapily Console sandbox to learn the Account Information flow with dummy data. Start with one sample institution and the read-only accounts/transactions endpoints. Save the application ID and secret in a local `.env` file, never in React code or Git. Keep the secret on a small backend (for example, FastAPI) that the React app calls; browser code is public to anyone who loads it.
+Use the [Yapily sandbox overview](https://docs.yapily.com/resources/sandbox/overview) and its recommended preconfigured **Modelo Sandbox**, then follow the [account and transaction tutorial](https://docs.yapily.com/data/tutorial-account-and-trans-data). Start with one sample institution and the read-only accounts/transactions endpoints. Save the application ID and secret in a local `.env` file, never in React code or Git. Keep the secret on a small backend (for example, FastAPI) that the React app calls; browser code is public to anyone who loads it.
 
 Suggested sequence:
 
@@ -37,7 +37,7 @@ Yapily sandbox is for education/demo/evaluation and uses dummy data. Do not use 
 
 ### 3. Kaggle: optional dataset exploration
 
-You do not need Kaggle to continue. If you choose PaySim or another transaction dataset later, first inspect its dataset card, license, fields, and whether it is synthetic or real. PaySim is a mobile money simulation dataset, not UK Open Banking data, so present it as a separate experiment rather than as a realistic UK bank feed. Download only the subset you need and do not commit dataset files unless its terms allow redistribution.
+You do not need Kaggle to continue. If you choose PaySim later, first inspect the [official dataset card](https://www.kaggle.com/datasets/ealaxi/paysim1/metadata), license, and fields. PaySim is synthetic mobile money data, not UK Open Banking data, so present it as a separate fraud detection experiment rather than as a realistic UK bank feed. Download only the subset you need and do not commit dataset files unless its terms allow redistribution.
 
 ### 4. Salad Money / GeoDS: access first
 
@@ -61,3 +61,4 @@ The roadmap suggests Salad Money research data, but the current GeoDS listing ma
 6. Consider hosting after the data and secret-handling boundaries are clear.
 
 The attached roadmap is guidance, not a requirement to register with every provider or launch a live financial product.
+
