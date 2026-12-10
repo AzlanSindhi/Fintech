@@ -9,6 +9,8 @@ npm install
 npm run dev
 ```
 
+Use Node.js 20.19+ or 22.12+ for the current Vite release line.
+
 Choose **Steady month** or **Cash flow squeeze**, search transactions, filter categories, and use the navigation to explore the dashboard sections.
 
 ## Your accounts and what to do next
@@ -17,7 +19,7 @@ You already have the accounts needed for this learning stage. You do not need to
 
 ### 1. GitHub: put this project in your Fintech repo
 
-Keep using your personal GitHub account and `AzlanSindhi/Fintech`. For a portfolio, decide later whether to make the repo public; this prototype currently has synthetic-only data. Add a `.gitignore` before installing dependencies so `node_modules` and `.env` files stay out of version control.
+Keep using your personal GitHub account and `AzlanSindhi/Fintech`. This repo is currently public, so keep it synthetic-only and never commit `.env` files or provider keys. `.gitignore` already excludes `node_modules` and `.env` files.
 
 ### 2. Yapily: next technical milestone
 
