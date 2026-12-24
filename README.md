@@ -23,7 +23,7 @@ YAPILY_APPLICATION_SECRET=your-application-secret
 YAPILY_CONSENT_TOKEN=your-fresh-consent-token
 ```
 
-The local Node API listens on `127.0.0.1:3001`. Vite forwards `/api` requests to it. The API fetches the first authorized sandbox account and its transactions; credentials and consent token never enter browser code.
+The local Node API listens on `127.0.0.1:3001`. Vite forwards `/api` requests to it. The API fetches the first authorized sandbox account and pages through its available transactions; credentials and consent token never enter browser code. The dashboard displays the loaded rows and **Export all** downloads that loaded set as a CSV to your computer.
 
 ## Transaction cleanup
 
