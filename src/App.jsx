@@ -2,137 +2,213 @@ import { useMemo, useState } from 'react';
 
 const today = new Date();
 today.setHours(12, 0, 0, 0);
-const merchants = [
-  { merchant: 'ACME PAYROLL', category: 'Income', amount: 2480, day: 1, recurring: true, income: true },
-  { merchant: 'NORTHSIDE HOMES RENT', category: 'Housing', amount: 925, day: 2, recurring: true },
-  { merchant: 'CITY UTILITIES', category: 'Utilities', amount: 96, day: 5, recurring: true },
-  { merchant: 'TESCO STORES 2841', category: 'Groceries', amount: 42, day: 7 },
-  { merchant: 'OCTOPUS ENERGY', category: 'Utilities', amount: 74, day: 9, recurring: true },
-  { merchant: 'TFL TRAVEL CH', category: 'Transport', amount: 34, day: 11 },
-  { merchant: 'NETFLIX.COM', category: 'Subscriptions', amount: 10.99, day: 13, recurring: true },
-  { merchant: 'SAINSBURYS LOCAL', category: 'Groceries', amount: 28, day: 15 },
-  { merchant: 'BOOTHS PHARMACY', category: 'Health', amount: 18, day: 17 },
-  { merchant: 'VODAFONE UK', category: 'Utilities', amount: 25, day: 19, recurring: true },
-  { merchant: 'PRET A MANGER', category: 'Eating out', amount: 13, day: 21 },
-  { merchant: 'LIDL GB', category: 'Groceries', amount: 57, day: 23 },
-  { merchant: 'SPOTIFY UK', category: 'Subscriptions', amount: 11, day: 25, recurring: true },
-  { merchant: 'TRAINLINE', category: 'Transport', amount: 36, day: 27 },
+
+const sampleMerchants = [
+  { merchant: 'Payroll', category: 'Income', amount: 2480, day: 1, recurring: true, income: true },
+  { merchant: 'Rent', category: 'Housing', amount: 925, day: 2, recurring: true },
+  { merchant: 'City Utilities', category: 'Utilities', amount: 96, day: 5, recurring: true },
+  { merchant: 'Tesco', category: 'Groceries', amount: 42, day: 7 },
+  { merchant: 'Octopus Energy', category: 'Utilities', amount: 74, day: 9, recurring: true },
+  { merchant: 'TfL Travel', category: 'Transport', amount: 34, day: 11 },
+  { merchant: 'Netflix', category: 'Subscriptions', amount: 10.99, day: 13, recurring: true },
+  { merchant: 'Sainsbury’s Local', category: 'Groceries', amount: 28, day: 15 },
+  { merchant: 'Boots Pharmacy', category: 'Health', amount: 18, day: 17 },
+  { merchant: 'Vodafone', category: 'Utilities', amount: 25, day: 19, recurring: true },
+  { merchant: 'Pret A Manger', category: 'Eating out', amount: 13, day: 21 },
+  { merchant: 'Lidl', category: 'Groceries', amount: 57, day: 23 },
+  { merchant: 'Spotify', category: 'Subscriptions', amount: 11, day: 25, recurring: true },
+  { merchant: 'Trainline', category: 'Transport', amount: 36, day: 27 },
 ];
-const currency = (amount) => new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', maximumFractionDigits: 0 }).format(amount);
 
-function createTransactions(stress) {
-  const result = [];
-  for (let monthsAgo = 2; monthsAgo >= 0; monthsAgo -= 1) merchants.forEach((item, index) => {
-    const date = new Date(today.getFullYear(), today.getMonth() - monthsAgo, item.day, 12);
-    if (date > today) return;
-    const wave = 1 + ((((index * 7) + (monthsAgo * 3)) % 9) - 4) * 0.035;
-    let amount = item.amount * wave;
-    if (stress && item.income) amount *= 0.76;
-    if (stress && ['Housing', 'Utilities'].includes(item.category)) amount *= 1.18;
-    result.push({ ...item, date, amount: item.income ? amount : -amount });
-  });
-  if (stress) [-4, -10, -17, -24].forEach((daysAgo, index) => {
-    const date = new Date(today); date.setDate(date.getDate() + daysAgo);
-    result.push({ date, merchant: ['CAR REPAIR GARAGE', 'COUNCIL TAX', 'GROCERY MARKET', 'DENTAL CLINIC'][index], category: ['Transport', 'Housing', 'Groceries', 'Health'][index], amount: -[235, 132, 108, 86][index], recurring: false });
-  });
-  return result.sort((a, b) => b.date - a.date);
+const money = (amount, currency = 'GBP') => new Intl.NumberFormat('en-GB', {
+  style: 'currency', currency, minimumFractionDigits: 2, maximumFractionDigits: 2,
+}).format(amount || 0);
+
+function makeSampleTransactions(stress) {
+  const rows = [];
+  for (let monthsAgo = 2; monthsAgo >= 0; monthsAgo -= 1) {
+    sampleMerchants.forEach((item, index) => {
+      const date = new Date(today.getFullYear(), today.getMonth() - monthsAgo, item.day, 12);
+      if (date > today) return;
+      let amount = item.amount * (1 + ((((index * 7) + (monthsAgo * 3)) % 9) - 4) * 0.035);
+      if (stress && item.income) amount *= 0.76;
+      if (stress && ['Housing', 'Utilities'].includes(item.category)) amount *= 1.18;
+      rows.push({ id: `${monthsAgo}-${index}`, ...item, date: date.toISOString(), amount: item.income ? amount : -amount, currency: 'GBP' });
+    });
+  }
+  return rows.sort((a, b) => new Date(b.date) - new Date(a.date));
 }
 
-function Metric({ label, value, icon, caption, positive }) {
-  return <article className="card metric-card"><div className="metric-head">{label}<span className="metric-icon">{icon}</span></div><div className={`metric-value${positive ? ' positive' : ''}`}>{value}</div><div className="metric-caption">{caption}</div></article>;
+function dateLabel(value) {
+  if (!value) return 'Date unavailable';
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? 'Date unavailable' : new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(date);
 }
 
-function BalanceChart({ balances }) {
-  const w = 700, h = 220, p = { l: 50, r: 10, t: 12, b: 28 };
-  const values = balances.map((item) => item.balance);
-  let min = Math.min(0, ...values), max = Math.max(...values);
-  if (min === max) max = min + 1;
-  const pad = (max - min) * 0.12; min -= pad; max += pad;
-  const x = (i) => p.l + (balances.length < 2 ? 0 : i * (w - p.l - p.r) / (balances.length - 1));
-  const y = (v) => p.t + (max - v) * (h - p.t - p.b) / (max - min);
-  const points = balances.map((item, i) => `${x(i)},${y(item.balance)}`).join(' ');
-  return <svg className="balance-chart" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" role="img" aria-label="Simulated balance trend over 90 days">
-    <defs><linearGradient id="balanceFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#637ef5" stopOpacity=".2"/><stop offset="1" stopColor="#637ef5" stopOpacity="0"/></linearGradient></defs>
-    {Array.from({ length: 5 }, (_, i) => { const val = max - (max - min) * i / 4, yy = y(val); return <g key={i}><line className="chart-grid" x1={p.l} x2={w-p.r} y1={yy} y2={yy}/><text className="chart-label" x={p.l-8} y={yy+3} textAnchor="end">£{(val/1000).toFixed(1)}k</text></g>; })}
-    {min < 0 && max > 0 && <line className="chart-zero" x1={p.l} x2={w-p.r} y1={y(0)} y2={y(0)}/>}
-    <polygon className="chart-area" points={`${p.l},${h-p.b} ${points} ${w-p.r},${h-p.b}`}/><polyline className="chart-line" points={points}/>
-    <text className="chart-label" x={p.l} y={h-5}>90 days ago</text><text className="chart-label" x={w-p.r} y={h-5} textAnchor="end">Today</text>
-  </svg>;
+function MetricCard({ label, value, detail, icon, tone = 'blue' }) {
+  return <article className="metric-card">
+    <div className="metric-card-top"><span>{label}</span><span className={`metric-icon ${tone}`} aria-hidden="true">{icon}</span></div>
+    <strong className="metric-value">{value}</strong>
+    <span className="metric-detail">{detail}</span>
+  </article>;
+}
+
+function SampleBalanceChart({ transactions }) {
+  let balance = 1120;
+  const points = [...transactions].sort((a, b) => new Date(a.date) - new Date(b.date)).map((item) => {
+    balance += item.amount;
+    return balance;
+  });
+  if (!points.length) return <div className="chart-empty">There isn’t enough sample activity to draw a trend.</div>;
+  const min = Math.min(...points);
+  const max = Math.max(...points);
+  const span = Math.max(1, max - min);
+  const polyline = points.map((point, index) => `${(index / Math.max(1, points.length - 1)) * 640},${170 - ((point - min) / span) * 145}`).join(' ');
+  return <div className="chart-frame"><svg viewBox="0 0 640 190" role="img" aria-label="Illustrative sample balance trend">
+    <defs><linearGradient id="trendFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#5278ed" stopOpacity=".2"/><stop offset="1" stopColor="#5278ed" stopOpacity="0"/></linearGradient></defs>
+    {[30, 75, 120, 165].map((y) => <line key={y} x1="0" x2="640" y1={y} y2={y} className="chart-gridline"/>)}
+    <polygon points={`0,180 ${polyline} 640,180`} fill="url(#trendFill)"/>
+    <polyline points={polyline} className="chart-polyline"/>
+  </svg><div className="chart-axis"><span>Earlier activity</span><span>Recent activity</span></div></div>;
+}
+
+function categorySummary(transactions, currency) {
+  const totals = new Map();
+  for (const transaction of transactions) {
+    if (transaction.amount >= 0) continue;
+    const category = transaction.category || 'Other';
+    totals.set(category, (totals.get(category) || 0) + Math.abs(transaction.amount));
+  }
+  const rows = [...totals.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
+  const max = rows[0]?.[1] || 1;
+  return rows.map(([name, amount], index) => ({ name, amount, width: `${Math.max(7, (amount / max) * 100)}%`, currency, index }));
 }
 
 export default function App() {
   const [scenario, setScenario] = useState('steady');
   const [liveTransactions, setLiveTransactions] = useState(null);
-  const [sandboxAccount, setSandboxAccount] = useState('');
+  const [account, setAccount] = useState(null);
   const [connectionMessage, setConnectionMessage] = useState('');
-  const [loadingSandbox, setLoadingSandbox] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('all');
   const [activeNav, setActiveNav] = useState('Overview');
-  const stress = scenario === 'stress';
-  const demoTransactions = useMemo(() => createTransactions(stress), [stress]);
+  const demoTransactions = useMemo(() => makeSampleTransactions(scenario === 'stress'), [scenario]);
   const transactions = liveTransactions || demoTransactions;
-  const monthStart = new Date(today.getFullYear(), today.getMonth(), 1);
-  const recent = transactions.filter((item) => item.date >= monthStart);
-  const income = recent.filter((item) => item.amount > 0).reduce((sum, item) => sum + item.amount, 0);
-  const spending = recent.filter((item) => item.amount < 0).reduce((sum, item) => sum - item.amount, 0);
-  const net = income - spending;
-  let balance = stress ? 410 : 1120;
-  const balances = [...transactions].sort((a, b) => a.date - b.date).map((item) => { balance += item.amount; return { date: item.date, balance }; });
-  const minBalance = Math.min(...balances.map((item) => item.balance), balance);
-  const recurring = recent.filter((item) => item.recurring && item.amount < 0).reduce((sum, item) => sum - item.amount, 0);
-  const totals = recent.filter((item) => item.amount < 0).reduce((acc, item) => { acc[item.category] = (acc[item.category] || 0) - item.amount; return acc; }, {});
-  const categories = Object.entries(totals).sort((a, b) => b[1] - a[1]);
-  const maxCategory = categories[0]?.[1] || 1;
-  const comfortable = minBalance > 150 && net > 0;
-  const visible = transactions.filter((item) => (category === 'all' || category === item.category) && `${item.merchant} ${item.category}`.toLowerCase().includes(search.toLowerCase()) && (activeNav !== 'Recurring payments' || item.recurring)).slice(0, 20);
-  const metricData = [
-    ['Monthly income', currency(income), '↗', 'Simulated deposits'],
-    ['Monthly spending', currency(spending), '↘', `Across ${new Set(recent.filter((item) => item.amount < 0).map((item) => item.category)).size} categories`],
-    ['Net cash flow', `${net < 0 ? '−' : ''}${currency(Math.abs(net))}`, net >= 0 ? '＋' : '−', net >= 0 ? 'Income exceeds outgoings' : 'Outgoings exceed income'],
-    ['Recurring outgoings', currency(recurring), '◷', 'Detected regular payments'],
-  ];
-  const goTo = (name) => {
-    setActiveNav(name);
-    const target = { 'Transactions': 'transactions', 'Recurring payments': 'transactions', 'Cash flow': 'cash-flow', 'Risk signals': 'risk-signals' }[name];
-    if (target) document.getElementById(target)?.scrollIntoView({ behavior: 'smooth', block: 'center' }); else window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-  const navItems = [['Overview','◫'],['Transactions','⇄'],['Recurring payments','◷'],['Cash flow','⌁'],['Risk signals','◎']];
+  const isLive = Boolean(liveTransactions);
+  const currency = account?.currency || 'GBP';
+  const thirtyDaysAgo = new Date(today);
+  thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+  const periodTransactions = isLive
+    ? transactions.filter((item) => item.date && new Date(item.date) >= thirtyDaysAgo)
+    : transactions.filter((item) => item.date && new Date(item.date) >= new Date(today.getFullYear(), today.getMonth(), 1));
+  const inflow = periodTransactions.reduce((sum, item) => sum + (item.amount > 0 ? item.amount : 0), 0);
+  const outflow = periodTransactions.reduce((sum, item) => sum + (item.amount < 0 ? Math.abs(item.amount) : 0), 0);
+  const net = inflow - outflow;
+  const categories = categorySummary(periodTransactions, currency);
+  const filterOptions = [...new Set(transactions.map((item) => item.category || 'Other'))].sort();
+  const visible = transactions
+    .filter((item) => (category === 'all' || (item.category || 'Other') === category))
+    .filter((item) => `${item.merchant} ${item.category || ''}`.toLowerCase().includes(search.toLowerCase()))
+    .filter((item) => activeNav !== 'Recurring payments' || item.recurring)
+    .slice(0, 30);
+  const recurringCount = transactions.filter((item) => item.recurring).length;
+
   async function loadSandboxTransactions() {
-    setLoadingSandbox(true);
-    setConnectionMessage('Connecting to Yapily Sandbox…');
+    setLoading(true);
+    setConnectionMessage('Connecting to your Modelo Sandbox…');
     try {
       const response = await fetch('/api/yapily/transactions');
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Could not load sandbox transactions.');
-      setSandboxAccount(result.accountName || 'Modelo Sandbox account');
-      setLiveTransactions(result.transactions.map((item) => ({ ...item, date: new Date(item.date) })));
-      setConnectionMessage(`Loaded ${result.transactions.length} transactions from ${result.accountName || 'the first authorized sandbox account'}.`);
+      setAccount({ name: result.accountName || 'Modelo Sandbox account', institution: result.institutionName || 'Modelo Sandbox', currency: result.currency || 'GBP' });
+      setLiveTransactions((result.transactions || []).map((item, index) => ({
+        ...item,
+        id: item.id || `tx-${index}`,
+        date: item.date ? new Date(item.date).toISOString() : null,
+        merchant: item.merchant || 'Unlabelled transaction',
+        category: item.category || 'Other',
+        currency: item.currency || result.currency || 'GBP',
+      })));
+      setConnectionMessage(`Updated ${result.transactions?.length || 0} cleaned transactions.`);
     } catch (error) {
-      setConnectionMessage(`${error.message} Check that the local API is running and your .env is set.`);
+      setConnectionMessage(`${error.message} Check the local API and your .env settings.`);
     } finally {
-      setLoadingSandbox(false);
+      setLoading(false);
     }
   }
 
+  function navigate(name) {
+    setActiveNav(name);
+    const target = name === 'Transactions' || name === 'Recurring payments' ? 'transactions' : name === 'Cash flow' ? 'activity' : 'overview';
+    document.getElementById(target)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  const navigation = [['Overview', '◫'], ['Transactions', '↕'], ['Recurring payments', '◷'], ['Cash flow', '⌁']];
+
   return <div className="app-shell">
-    <aside className="sidebar"><div className="brand"><span className="brand-mark">↗</span>northstar <span className="brand-demo">/ demo</span></div>
-      <div className="side-section"><div className="eyebrow">WORKSPACE</div><nav className="nav-list" aria-label="Main navigation">{navItems.map(([name, icon]) => <button key={name} className={`nav-item${activeNav === name ? ' active' : ''}`} onClick={() => goTo(name)}><span className="nav-icon" aria-hidden="true">{icon}</span>{name}</button>)}</nav></div>
-      <div className="side-bottom"><strong>Prototype mode</strong><span>{liveTransactions ? 'Yapily Sandbox mock data loaded through the local API.' : 'Synthetic sample data. Load the Yapily Sandbox when your local API is configured.'}</span></div>
+    <aside className="sidebar">
+      <a className="brand" href="#overview" onClick={() => setActiveNav('Overview')}><span className="brand-mark">n</span><span>northstar</span><span className="brand-tag">FINANCE</span></a>
+      <div className="side-label">WORKSPACE</div>
+      <nav className="nav-list" aria-label="Main navigation">
+        {navigation.map(([name, icon]) => <button key={name} className={`nav-item${activeNav === name ? ' active' : ''}`} onClick={() => navigate(name)}><span className="nav-icon" aria-hidden="true">{icon}</span>{name}</button>)}
+      </nav>
+      <div className="sidebar-spacer" />
+      <div className="connection-card"><span className={`connection-indicator${isLive ? ' online' : ''}`} /><div><strong>{isLive ? 'Sandbox connected' : 'Sample workspace'}</strong><span>{isLive ? account?.institution : 'Ready for a sandbox feed'}</span></div></div>
+      <div className="sidebar-foot">Personal project · Open Banking</div>
     </aside>
-    <main className="main-content">
-      <header className="topbar"><div><div className="breadcrumb">Personal finance <span>/</span> Overview</div><h1>Financial overview</h1></div><div className="topbar-actions"><label className="sr-only" htmlFor="scenario">Demo scenario</label><select id="scenario" className="scenario-select" value={scenario} onChange={(event) => setScenario(event.target.value)} disabled={Boolean(liveTransactions)}><option value="steady">Steady month</option><option value="stress">Cash flow squeeze</option></select><button className="connect-button" onClick={loadSandboxTransactions} disabled={loadingSandbox}>{loadingSandbox ? 'Loading…' : liveTransactions ? 'Refresh sandbox' : 'Load Yapily sandbox'}</button><div className="avatar" title="Demo profile">A</div></div></header>
-      <div className="demo-notice"><span className="notice-dot"/><span><strong>{liveTransactions ? 'Yapily Sandbox' : 'Demo data'}</strong> — {liveTransactions ? `mock transactions from ${sandboxAccount}; category labels may be missing and recurring payments are not assessed.` : 'invented transactions for exploration. Click “Load Yapily sandbox” to fetch mock transactions.'}</span></div>
-      {connectionMessage && <p className="connection-message" role="status">{connectionMessage}</p>}
-      <section className="metric-grid" aria-label="Monthly summary">{metricData.map(([label, value, icon, caption], i) => <Metric key={label} label={label} value={value} icon={icon} caption={caption} positive={i === 2 && net >= 0}/>)}</section>
-      {!liveTransactions && <section className="middle-grid" id="cash-flow"><article className="card panel"><div className="panel-head"><div><h2>Balance trend</h2><p>Estimated daily closing balance · GBP</p></div><div className="legend"><span>Balance</span><span>Income</span></div></div><BalanceChart balances={balances}/></article>
-        <article className="card panel"><div className="panel-head"><div><h2>Where it went</h2><p>Spending by category</p></div><span className="pill">This month</span></div><div className="category-list">{categories.slice(0,6).map(([name, amount]) => <div className="category-row" key={name}><span className="category-name">{name}</span><span className="category-amount">{currency(amount)}</span><div className="bar"><i style={{ width: `${Math.max(5, amount/maxCategory*100)}%` }}/></div></div>)}</div></article></section>}
-      {!liveTransactions && <section className={`card buffer-card${comfortable ? '' : ' warn'}`} id="risk-signals"><div className="buffer-badge">{comfortable ? '✓' : '!'}</div><div className="buffer-copy"><strong>Cash flow buffer</strong><span>{comfortable ? 'Simulated month stays above the demo buffer threshold.' : 'Simulated balance approaches a low buffer. Review this scenario; it is not a credit decision.'}</span></div><strong className="buffer-score">{comfortable ? 'Comfortable' : 'Tight buffer'}</strong></section>}
-      {liveTransactions && <section className="card live-explainer"><strong>About these figures</strong><span>Income, spending and net flow are calculated from the transactions returned by Yapily for the current month. They are not a current account balance. Some sandbox transactions may have no category, and recurring payments are not identified.</span></section>}
-      <section className="card transactions-panel" id="transactions"><div className="table-head"><div><h2>Recent transactions</h2><p>Cleaned merchant names · category suggestions</p></div><div className="table-controls"><label className="sr-only" htmlFor="search">Search transactions</label><input id="search" type="search" placeholder="Search transactions" value={search} onChange={(event) => setSearch(event.target.value)}/><label className="sr-only" htmlFor="categoryFilter">Filter by category</label><select id="categoryFilter" value={category} onChange={(event) => setCategory(event.target.value)}><option value="all">All categories</option>{[...new Set(transactions.map((item) => item.category))].sort().map((name) => <option key={name} value={name}>{name}</option>)}</select></div></div>
-        <div className="table-wrap"><table><thead><tr><th>Date</th><th>Merchant / description</th><th>Category</th><th>{liveTransactions ? 'Recurring status' : 'Recurring'}</th><th className="amount-cell">Amount</th></tr></thead><tbody>{visible.length ? visible.map((item, i) => <tr key={`${item.merchant}-${item.date.toISOString()}-${i}`}><td>{item.date.toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'})}</td><td><div className="merchant">{item.merchant}</div><div className="submerchant">{liveTransactions ? 'Yapily Sandbox transaction' : 'Synthetic demo feed'}</div></td><td><span className="pill">{item.category || 'Uncategorised'}</span></td><td>{liveTransactions ? <span className="not-recurring">Not assessed</span> : item.recurring ? <span className="pill recurring-pill">Recurring</span> : <span className="not-recurring">—</span>}</td><td className={`amount-cell${item.amount > 0 ? ' income' : ''}`}>{item.amount > 0 ? '+' : '−'}{currency(Math.abs(item.amount))}</td></tr>) : <tr><td className="empty-state" colSpan="5">No transactions match your search.</td></tr>}</tbody></table></div>
-        <div className="table-foot"><span>Showing {visible.length} of {transactions.length} {liveTransactions ? 'sandbox' : 'synthetic'} transactions</span><span>Amounts shown in GBP (£)</span></div></section>
-      <footer className="footer">Northstar prototype · synthetic data · personal learning project</footer>
+
+    <main className="main-content" id="overview">
+      <header className="topbar"><div className="crumb">PERSONAL FINANCE <span>/</span> OVERVIEW</div><div className="topbar-actions">
+        {!isLive && <label className="sr-only" htmlFor="scenario">Sample scenario</label>}
+        {!isLive && <select id="scenario" className="scenario-select" value={scenario} onChange={(event) => setScenario(event.target.value)}><option value="steady">Steady sample</option><option value="stress">Cash flow squeeze</option></select>}
+        {isLive && <button className="quiet-button" onClick={() => { setLiveTransactions(null); setAccount(null); setConnectionMessage('Showing sample transactions.'); }}>Use sample data</button>}
+        <button className="connect-button" onClick={loadSandboxTransactions} disabled={loading}>{loading ? <><span className="spinner"/> Updating…</> : isLive ? 'Refresh sandbox' : 'Connect sandbox'}<span aria-hidden="true">↗</span></button>
+      </div></header>
+
+      <section className={`welcome-card${isLive ? ' live' : ''}`}>
+        <div className="welcome-copy"><span className="eyebrow"><span className="eyebrow-dot"/>{isLive ? 'YAPILY SANDBOX' : 'YOUR MONEY, AT A GLANCE'}</span><h1>{isLive ? 'Your sandbox activity' : 'Financial overview'}</h1><p>{isLive ? 'A cleaned view of transactions from your connected test account.' : 'Understand the shape of your cash flow with a clear, simple view.'}</p>
+          {isLive && <div className="account-chip"><span className="account-icon">◉</span><span><strong>{account?.name}</strong><small>{account?.institution} · {currency}</small></span><span className="connected-pill">Connected</span></div>}
+        </div>
+        <div className="welcome-art" aria-hidden="true"><div className="art-orbit orbit-one"/><div className="art-orbit orbit-two"/><div className="art-center">£</div><span className="art-spark spark-one">✦</span><span className="art-spark spark-two">✧</span></div>
+      </section>
+
+      {connectionMessage && <div className="status-message" role="status"><span className="status-mark">{loading ? '◌' : '✓'}</span>{connectionMessage}</div>}
+      {isLive && <div className="data-note"><span className="note-icon">i</span><span>Sandbox data only. Merchant labels are cleaned locally; categories are best-effort suggestions. The figures below summarize returned transactions, not your available balance.</span></div>}
+
+      <section className="section-heading" id="activity"><div><span className="section-kicker">CASH FLOW</span><h2>{isLive ? 'Last 30 days' : 'This month'}</h2></div><span className="updated-label">{isLive ? `${transactions.length} transactions loaded` : 'Illustrative sample'}</span></section>
+      <section className="metric-grid" aria-label="Cash flow summary">
+        <MetricCard label="Money in" value={money(inflow, currency)} detail="Credits in this period" icon="↙" tone="green"/>
+        <MetricCard label="Money out" value={money(outflow, currency)} detail="Debits in this period" icon="↗" tone="amber"/>
+        <MetricCard label="Net movement" value={`${net < 0 ? '−' : '+'}${money(Math.abs(net), currency)}`} detail={net >= 0 ? 'More in than out' : 'More out than in'} icon="≈" tone={net >= 0 ? 'blue' : 'rose'}/>
+        <MetricCard label="Regular payments" value={isLive ? `${recurringCount}` : `${transactions.filter((item) => item.recurring).length}`} detail={isLive ? 'Possible repeats detected' : 'In sample data'} icon="↻" tone="violet"/>
+      </section>
+
+      <section className="insight-grid">
+        <article className="surface activity-card">
+          <div className="surface-heading"><div><span className="section-kicker">OVERVIEW</span><h2>{isLive ? 'Spending categories' : 'Balance movement'}</h2></div><span className="subtle-pill">{isLive ? 'From transactions' : 'Sample only'}</span></div>
+          {isLive ? <div className="category-chart">{categories.length ? categories.map((item) => <div className="category-line" key={item.name}><div className="category-line-head"><span><i className={`category-dot dot-${item.index}`}/>{item.name}</span><strong>{money(item.amount, currency)}</strong></div><div className="category-track"><i className={`category-fill fill-${item.index}`} style={{ width: item.width }}/></div></div>) : <div className="empty-panel">No outgoing transactions were returned for this period.</div>}</div> : <SampleBalanceChart transactions={transactions}/>}
+          <div className="surface-foot">{isLive ? 'Category suggestions use provider labels and merchant text.' : 'Illustrative trend built from generated sample transactions.'}</div>
+        </article>
+        <article className="surface summary-card">
+          <div className="surface-heading"><div><span className="section-kicker">ACTIVITY</span><h2>At a glance</h2></div><span className="summary-icon">✦</span></div>
+          <div className="summary-stat"><span>Transactions in period</span><strong>{periodTransactions.length}</strong></div>
+          <div className="summary-stat"><span>Largest outflow</span><strong>{periodTransactions.filter((item) => item.amount < 0).length ? money(Math.max(...periodTransactions.filter((item) => item.amount < 0).map((item) => Math.abs(item.amount))), currency) : money(0, currency)}</strong></div>
+          <div className="summary-stat"><span>Category labels</span><strong>{new Set(periodTransactions.map((item) => item.category || 'Other')).size}</strong></div>
+          <div className="summary-callout"><span>↗</span><p>{isLive ? 'Use search and category filters to explore the feed. Possible regular payments are pattern matches, not confirmed bills.' : 'Connect the Modelo Sandbox when you’re ready to explore a test bank feed.'}</p></div>
+        </article>
+      </section>
+
+      <section className="surface transactions-panel" id="transactions">
+        <div className="table-head"><div><span className="section-kicker">ACTIVITY FEED</span><h2>Transactions</h2><p>Cleaned descriptions with category suggestions and payment direction.</p></div>
+          <div className="table-controls"><label className="search-wrap"><span aria-hidden="true">⌕</span><span className="sr-only">Search transactions</span><input type="search" placeholder="Search transactions" value={search} onChange={(event) => setSearch(event.target.value)}/></label><label className="sr-only" htmlFor="categoryFilter">Filter category</label><select id="categoryFilter" value={category} onChange={(event) => setCategory(event.target.value)}><option value="all">All categories</option>{filterOptions.map((name) => <option key={name} value={name}>{name}</option>)}</select></div>
+        </div>
+        <div className="table-wrap"><table><thead><tr><th>Transaction</th><th>Category</th><th>Date</th><th>Repeat</th><th className="amount-cell">Amount</th></tr></thead><tbody>
+          {visible.length ? visible.map((item) => <tr key={item.id}><td><div className="merchant-cell"><span className="merchant-avatar">{(item.merchant || '?').trim().slice(0, 1).toUpperCase()}</span><span><strong>{item.merchant}</strong><small>{isLive ? 'Modelo Sandbox' : 'Generated sample'}</small></span></div></td><td><span className="category-tag">{item.category || 'Other'}</span></td><td className="date-cell">{dateLabel(item.date)}</td><td>{item.recurring ? <span className="repeat-tag">Possible repeat</span> : <span className="muted-dash">—</span>}</td><td className={`amount-cell${item.amount > 0 ? ' income' : ''}`}>{item.amount > 0 ? '+' : item.amount < 0 ? '−' : ''}{money(Math.abs(item.amount), item.currency || currency)}</td></tr>) : <tr><td className="empty-state" colSpan="5">No transactions match these filters.</td></tr>}
+        </tbody></table></div>
+        <div className="table-foot"><span>Showing {visible.length} of {transactions.length} transactions</span><span>Search and filters apply to the loaded feed</span></div>
+      </section>
+      <footer className="footer">Northstar · Personal Open Banking prototype · Sandbox and sample data only</footer>
     </main>
   </div>;
 }
