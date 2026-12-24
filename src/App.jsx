@@ -92,6 +92,10 @@ export default function App() {
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('all');
+  const [currencyFilter, setCurrencyFilter] = useState('all');
+  const [minAmount, setMinAmount] = useState('');
+  const [maxAmount, setMaxAmount] = useState('');
+  const [sortBy, setSortBy] = useState('newest');
   const [activeNav, setActiveNav] = useState('Overview');
   const demoTransactions = useMemo(() => makeSampleTransactions(scenario === 'stress'), [scenario]);
   const transactions = liveTransactions || demoTransactions;
@@ -107,10 +111,21 @@ export default function App() {
   const net = inflow - outflow;
   const categories = categorySummary(periodTransactions, currency);
   const filterOptions = [...new Set(transactions.map((item) => item.category || 'Other'))].sort();
-  const visible = transactions
+  const currencyOptions = [...new Set(transactions.map((item) => item.currency || currency))].sort();
+  const visible = [...transactions]
     .filter((item) => (category === 'all' || (item.category || 'Other') === category))
+    .filter((item) => currencyFilter === 'all' || (item.currency || currency) === currencyFilter)
     .filter((item) => `${item.merchant} ${item.category || ''}`.toLowerCase().includes(search.toLowerCase()))
-    .filter((item) => activeNav !== 'Recurring payments' || item.recurring);
+    .filter((item) => activeNav !== 'Recurring payments' || item.recurring)
+    .filter((item) => minAmount === '' || Math.abs(item.amount) >= Number(minAmount))
+    .filter((item) => maxAmount === '' || Math.abs(item.amount) <= Number(maxAmount))
+    .sort((a, b) => {
+      if (sortBy === 'amount-high') return Math.abs(b.amount) - Math.abs(a.amount);
+      if (sortBy === 'amount-low') return Math.abs(a.amount) - Math.abs(b.amount);
+      const aDate = a.date ? new Date(a.date).getTime() : 0;
+      const bDate = b.date ? new Date(b.date).getTime() : 0;
+      return sortBy === 'oldest' ? aDate - bDate : bDate - aDate;
+    });
   const recurringCount = transactions.filter((item) => item.recurring).length;
 
   async function loadSandboxTransactions() {
@@ -213,10 +228,10 @@ export default function App() {
 
       <section className="surface transactions-panel" id="transactions">
         <div className="table-head"><div><span className="section-kicker">ACTIVITY FEED</span><h2>Transactions</h2><p>Cleaned descriptions with category suggestions and payment direction.</p></div>
-          <div className="table-controls"><button className="export-button" onClick={exportTransactions}>↓ Export all</button><label className="search-wrap"><span aria-hidden="true">⌕</span><span className="sr-only">Search transactions</span><input type="search" placeholder="Search transactions" value={search} onChange={(event) => setSearch(event.target.value)}/></label><label className="sr-only" htmlFor="categoryFilter">Filter category</label><select id="categoryFilter" value={category} onChange={(event) => setCategory(event.target.value)}><option value="all">All categories</option>{filterOptions.map((name) => <option key={name} value={name}>{name}</option>)}</select></div>
+          <div className="table-controls"><button className="export-button" onClick={exportTransactions}>↓ Export all</button><label className="search-wrap"><span aria-hidden="true">⌕</span><span className="sr-only">Search transactions</span><input type="search" placeholder="Search transactions" value={search} onChange={(event) => setSearch(event.target.value)}/></label><label className="sr-only" htmlFor="categoryFilter">Filter category</label><select id="categoryFilter" value={category} onChange={(event) => setCategory(event.target.value)}><option value="all">All categories</option>{filterOptions.map((name) => <option key={name} value={name}>{name}</option>)}</select><label className="sr-only" htmlFor="sortTransactions">Sort transactions</label><select id="sortTransactions" value={sortBy} onChange={(event) => setSortBy(event.target.value)}><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="amount-high">Largest amount</option><option value="amount-low">Smallest amount</option></select><label className="range-field"><span>Min amount</span><input aria-label="Minimum transaction amount" type="number" min="0" step="0.01" placeholder="0" value={minAmount} onChange={(event) => setMinAmount(event.target.value)}/></label><label className="range-field"><span>Max amount</span><input aria-label="Maximum transaction amount" type="number" min="0" step="0.01" placeholder="Any" value={maxAmount} onChange={(event) => setMaxAmount(event.target.value)}/></label><label className="sr-only" htmlFor="currencyFilter">Filter currency</label><select id="currencyFilter" value={currencyFilter} onChange={(event) => setCurrencyFilter(event.target.value)}><option value="all">All currencies</option>{currencyOptions.map((value) => <option key={value} value={value}>{value}</option>)}</select></div>
         </div>
-        <div className="table-wrap"><table><thead><tr><th>Transaction</th><th>Category</th><th>Date</th><th>Repeat</th><th className="amount-cell">Amount</th></tr></thead><tbody>
-          {visible.length ? visible.map((item) => <tr key={item.id}><td><div className="merchant-cell"><span className="merchant-avatar">{(item.merchant || '?').trim().slice(0, 1).toUpperCase()}</span><span><strong>{item.merchant}</strong><small>{isLive ? 'Modelo Sandbox' : 'Generated sample'}</small></span></div></td><td><span className="category-tag">{item.category || 'Other'}</span></td><td className="date-cell">{dateLabel(item.date)}</td><td>{item.recurring ? <span className="repeat-tag">Possible repeat</span> : <span className="muted-dash">—</span>}</td><td className={`amount-cell${item.amount > 0 ? ' income' : ''}`}>{item.amount > 0 ? '+' : item.amount < 0 ? '−' : ''}{money(Math.abs(item.amount), item.currency || currency)}</td></tr>) : <tr><td className="empty-state" colSpan="5">No transactions match these filters.</td></tr>}
+        <div className="table-wrap"><table><thead><tr><th>Record</th><th>Merchant / description</th><th>Category</th><th>Date</th><th>Repeat</th><th className="amount-cell">Amount</th></tr></thead><tbody>
+          {visible.length ? visible.map((item, index) => <tr key={item.id}><td className="record-number">Transaction {index + 1}</td><td><div className="merchant-cell"><span className="merchant-avatar">{(item.merchant || '?').trim().slice(0, 1).toUpperCase()}</span><span><strong>{item.merchant}</strong><small>{isLive ? 'Modelo Sandbox' : 'Generated sample'}</small></span></div></td><td><span className="category-tag">{item.category || 'Other'}</span></td><td className="date-cell">{dateLabel(item.date)}</td><td>{item.recurring ? <span className="repeat-tag">Possible repeat</span> : <span className="muted-dash">—</span>}</td><td className={`amount-cell${item.amount > 0 ? ' income' : ''}`}>{item.amount > 0 ? '+' : item.amount < 0 ? '−' : ''}{money(Math.abs(item.amount), item.currency || currency)}</td></tr>) : <tr><td className="empty-state" colSpan="6">No transactions match these filters.</td></tr>}
         </tbody></table></div>
         <div className="table-foot"><span>Showing {visible.length} of {transactions.length} transactions</span><span>Search and filters apply to the loaded feed</span></div>
       </section>
