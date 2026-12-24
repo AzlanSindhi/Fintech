@@ -129,18 +129,32 @@ const server = createServer(async (request, response) => {
     const account = accountsResult?.data?.[0];
     if (!account?.id) throw new Error('Yapily returned no account. Authorize a sandbox consent with account access, then try again.');
 
-    const txResponse = await fetch(`https://api.yapily.com/accounts/${encodeURIComponent(account.id)}/transactions`, { headers });
-    const txResult = await txResponse.json();
-    if (!txResponse.ok) throw new Error(txResult?.error?.message || 'Yapily could not return transactions.');
+    const rawTransactions = [];
+    const seenPages = new Set();
+    const pageLimit = 1000;
+    for (let page = 0; page < 100; page += 1) {
+      const params = new URLSearchParams({ limit: String(pageLimit), offset: String(page * pageLimit), sort: '-date' });
+      params.append('with', 'merchant');
+      params.append('with', 'categories');
+      const txResponse = await fetch(`https://api.yapily.com/accounts/${encodeURIComponent(account.id)}/transactions?${params}`, { headers });
+      const txResult = await txResponse.json();
+      if (!txResponse.ok) throw new Error(txResult?.error?.message || 'Yapily could not return transactions.');
+      const pageRows = Array.isArray(txResult?.data) ? txResult.data : [];
+      if (!pageRows.length) break;
+      const firstRowId = pageRows[0]?.id || `${pageRows[0]?.bookingDate || ''}-${pageRows[0]?.amount || ''}`;
+      if (seenPages.has(firstRowId)) break;
+      seenPages.add(firstRowId);
+      rawTransactions.push(...pageRows);
+      if (pageRows.length < pageLimit) break;
+    }
     const uniqueTransactions = new Map();
-    for (const [index, item] of (txResult?.data || []).entries()) {
+    for (const [index, item] of rawTransactions.entries()) {
       const transaction = normalizeTransaction(item, index);
       const uniqueKey = transaction.id;
       if (!uniqueTransactions.has(uniqueKey)) uniqueTransactions.set(uniqueKey, transaction);
     }
     const transactions = detectRecurring([...uniqueTransactions.values()])
-      .sort((a, b) => (b.date ? new Date(b.date).getTime() : 0) - (a.date ? new Date(a.date).getTime() : 0))
-      .slice(0, 150);
+      .sort((a, b) => (b.date ? new Date(b.date).getTime() : 0) - (a.date ? new Date(a.date).getTime() : 0));
 
     response.writeHead(200).end(JSON.stringify({
       accountName: account.nickname || account.name || account.type || 'Modelo Sandbox account',
