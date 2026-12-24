@@ -110,8 +110,7 @@ export default function App() {
   const visible = transactions
     .filter((item) => (category === 'all' || (item.category || 'Other') === category))
     .filter((item) => `${item.merchant} ${item.category || ''}`.toLowerCase().includes(search.toLowerCase()))
-    .filter((item) => activeNav !== 'Recurring payments' || item.recurring)
-    .slice(0, 30);
+    .filter((item) => activeNav !== 'Recurring payments' || item.recurring);
   const recurringCount = transactions.filter((item) => item.recurring).length;
 
   async function loadSandboxTransactions() {
@@ -142,6 +141,19 @@ export default function App() {
     setActiveNav(name);
     const target = name === 'Transactions' || name === 'Recurring payments' ? 'transactions' : name === 'Cash flow' ? 'activity' : 'overview';
     document.getElementById(target)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function exportTransactions() {
+    const columns = ['date', 'merchant', 'category', 'amount', 'currency', 'possible_repeat'];
+    const escapeCsv = (value) => `"${String(value ?? '').replace(/"/g, '""')}"`;
+    const rows = transactions.map((item) => [item.date || '', item.merchant, item.category || 'Other', item.amount, item.currency || currency, item.recurring ? 'yes' : 'no']);
+    const csv = [columns, ...rows].map((row) => row.map(escapeCsv).join(',')).join('\r\n');
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = isLive ? 'northstar-yapily-sandbox-transactions.csv' : 'northstar-sample-transactions.csv';
+    link.click();
+    URL.revokeObjectURL(url);
   }
 
   const navigation = [['Overview', '◫'], ['Transactions', '↕'], ['Recurring payments', '◷'], ['Cash flow', '⌁']];
@@ -201,7 +213,7 @@ export default function App() {
 
       <section className="surface transactions-panel" id="transactions">
         <div className="table-head"><div><span className="section-kicker">ACTIVITY FEED</span><h2>Transactions</h2><p>Cleaned descriptions with category suggestions and payment direction.</p></div>
-          <div className="table-controls"><label className="search-wrap"><span aria-hidden="true">⌕</span><span className="sr-only">Search transactions</span><input type="search" placeholder="Search transactions" value={search} onChange={(event) => setSearch(event.target.value)}/></label><label className="sr-only" htmlFor="categoryFilter">Filter category</label><select id="categoryFilter" value={category} onChange={(event) => setCategory(event.target.value)}><option value="all">All categories</option>{filterOptions.map((name) => <option key={name} value={name}>{name}</option>)}</select></div>
+          <div className="table-controls"><button className="export-button" onClick={exportTransactions}>↓ Export all</button><label className="search-wrap"><span aria-hidden="true">⌕</span><span className="sr-only">Search transactions</span><input type="search" placeholder="Search transactions" value={search} onChange={(event) => setSearch(event.target.value)}/></label><label className="sr-only" htmlFor="categoryFilter">Filter category</label><select id="categoryFilter" value={category} onChange={(event) => setCategory(event.target.value)}><option value="all">All categories</option>{filterOptions.map((name) => <option key={name} value={name}>{name}</option>)}</select></div>
         </div>
         <div className="table-wrap"><table><thead><tr><th>Transaction</th><th>Category</th><th>Date</th><th>Repeat</th><th className="amount-cell">Amount</th></tr></thead><tbody>
           {visible.length ? visible.map((item) => <tr key={item.id}><td><div className="merchant-cell"><span className="merchant-avatar">{(item.merchant || '?').trim().slice(0, 1).toUpperCase()}</span><span><strong>{item.merchant}</strong><small>{isLive ? 'Modelo Sandbox' : 'Generated sample'}</small></span></div></td><td><span className="category-tag">{item.category || 'Other'}</span></td><td className="date-cell">{dateLabel(item.date)}</td><td>{item.recurring ? <span className="repeat-tag">Possible repeat</span> : <span className="muted-dash">—</span>}</td><td className={`amount-cell${item.amount > 0 ? ' income' : ''}`}>{item.amount > 0 ? '+' : item.amount < 0 ? '−' : ''}{money(Math.abs(item.amount), item.currency || currency)}</td></tr>) : <tr><td className="empty-state" colSpan="5">No transactions match these filters.</td></tr>}
