@@ -45,9 +45,16 @@ const server = createServer(async (request, response) => {
     const transactions = (txResult?.data || []).map((item, index) => {
       const numericAmount = Number(item.amount?.amount ?? item.amount ?? item.transactionAmount?.amount ?? 0);
       const direction = String(item.creditDebitIndicator || item.type || '').toUpperCase();
-      const amount = direction === 'CREDIT' || direction === 'INCOME' ? Math.abs(numericAmount) : -Math.abs(numericAmount);
+      const amount = direction === 'CREDIT' || direction === 'INCOME'
+        ? Math.abs(numericAmount)
+        : direction === 'DEBIT' || direction === 'EXPENSE'
+          ? -Math.abs(numericAmount)
+          : numericAmount;
       const merchant = item.merchant?.name || item.merchantName || item.description || item.reference || 'Bank transaction';
-      const category = item.transactionInformation?.[0] || item.category || 'Uncategorised';
+      const categories = item.enrichment?.categorisation?.categories || item.categorisation?.categories;
+      const category = (Array.isArray(categories) ? categories.map((value) => typeof value === 'string' ? value : value?.name).filter(Boolean).join(' · ') : '')
+        || (typeof item.category === 'string' ? item.category : item.category?.name)
+        || 'Uncategorised';
       return {
         id: String(item.id || index),
         date: item.bookingDateTime || item.bookingDate || item.transactionDateTime || item.valueDateTime || item.valueDate || new Date().toISOString(),
@@ -57,7 +64,7 @@ const server = createServer(async (request, response) => {
         recurring: false,
       };
     });
-    response.writeHead(200).end(JSON.stringify({ transactions }));
+    response.writeHead(200).end(JSON.stringify({ accountName: account.nickname || account.name || account.type || 'Modelo Sandbox account', transactions }));
   } catch (error) {
     response.writeHead(502).end(JSON.stringify({ error: error.message || 'Yapily request failed.' }));
   }
