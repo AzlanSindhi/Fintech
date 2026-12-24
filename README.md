@@ -13,6 +13,28 @@ Use Node.js 20.19+ or 22.12+ for the current Vite release line.
 
 Choose **Steady month** or **Cash flow squeeze**, search transactions, filter categories, and use the navigation to explore the dashboard sections.
 
+## Connect the Yapily Sandbox locally
+
+The optional local API keeps Yapily credentials and the consent token out of browser code. Copy `.env.example` to `.env`, fill in the values locally, and never commit `.env`.
+
+```text
+YAPILY_APPLICATION_ID=your-application-id
+YAPILY_APPLICATION_SECRET=your-application-secret
+YAPILY_CONSENT_TOKEN=your-fresh-consent-token
+```
+
+Run the API and Vite in separate terminals from the project folder:
+
+```bash
+npm run api
+```
+
+```bash
+npm run dev
+```
+
+Open the Vite URL and click **Load Yapily sandbox**. The API reads the first authorized account, fetches its transactions, and returns a small normalized response to the dashboard. The consent token is sensitive: use a fresh one in `.env` and keep it private. The local API only listens on your computer.
+
 ## Your accounts and what to do next
 
 You already have the accounts needed for this learning stage. You do not need to create more accounts before running the app.
@@ -49,7 +71,7 @@ The roadmap suggests Salad Money research data, but the current GeoDS listing ma
 - Synthetic transaction generator for two interactive cash flow scenarios
 - Summary cards, rolling balance chart, category breakdown, recurring flags, search and category filter
 - Responsive layout and clear demo-data / illustrative-risk labels
-- No live API, personal data, model training, or cloud deployment
+- Optional local Yapily Sandbox connection through a Node API; no production bank data or cloud deployment
 
 ## Suggested build path
 
